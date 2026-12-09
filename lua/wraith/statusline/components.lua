@@ -117,7 +117,7 @@ function M.execution(status, _, options)
 	if not mode or mode == "" then
 		return nil
 	end
-	return mode, { foreground = options.execution[mode] or "fg", bold = mode ~= "manual" }
+	return mode:upper(), { foreground = options.execution[mode] or "fg", bold = true }
 end
 
 -- thinking is the thinking level, the word in plain text and the level in the colour of the level.
@@ -165,8 +165,18 @@ function M.context(status)
 	return text
 end
 
+-- title is the title of the conversation on screen.
 function M.title(status)
 	return status.title ~= "" and status.title or nil
+end
+
+-- id is the short id of the conversation on screen, as wraith writes it beside the title.
+function M.id(status)
+	local id = status.session or status.conversation
+	if type(id) ~= "string" or id == "" then
+		return nil
+	end
+	return id:sub(1, 8)
 end
 
 return M

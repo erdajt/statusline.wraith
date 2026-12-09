@@ -3,7 +3,7 @@
 a status line for wraith in the manner of lualine: the last row of the screen says what the workspace is doing, in six sections you fill with components.
 
 ```
- INSERT  ⌂ main │ agents 1/2  thinking · 1 queued          auto │ think high  ✻ claude │ fable-5  2.7k/200k · 99% left
+ INSERT  ⌂ main │ agents 1/2  thinking · 1 queued          AUTO │ think high  ✻ claude │ fable-5  2.7k/200k · 99% left
 ```
 
 it ships with wraith and loads through Shroud. it is drawn from the status wraith gives every extension and redrawn when that status changes, so it costs nothing while nothing changes.
@@ -21,7 +21,18 @@ it ships with wraith and loads through Shroud. it is drawn from the status wrait
 
 `a`, `b`, `c` fill from the left and `x`, `y`, `z` from the right. on a screen too narrow for all of it the middle gives way first: `c`, then `x`, `b` and `y`, one component at a time, and the mode and the context stay.
 
-the other components are `tokens`, the count alone, and `title`, the conversation's title.
+the other components are `tokens`, the count alone, `title`, the conversation's title, and `id`, its short id.
+
+## the header
+
+what the line says, wraith's header no longer says: the editing mode and the focus, the thinking level, the execution mode and the context leave its two rows, and the conversation's title and id stand at their right instead of under the prompt. the name, the provider and the model stay.
+
+```lua
+corner = { "title", "id" }, -- a component a row, two at most; your own function is one too
+corner = false, -- the header as wraith draws it
+```
+
+with `corner = false` the title is not on screen unless a section names `title`. the corner is drawn only with the line in the footer: in the header the line takes the top row, and the title stays where wraith draws it.
 
 ## colours
 
@@ -51,6 +62,7 @@ require("shroud").setup({
 			position = "footer", -- the last row of the screen; "header" is the top row, in place of wraith's own
 			separators = "powerline", -- the arrows of a patched font; "plain" for bars any font has
 			logos = "auto",
+			corner = { "title", "id" }, -- at the right of wraith's header, in place of what the line says
 			sections = {
 				a = { "mode" },
 				b = { "conversation", "agents" },
@@ -90,7 +102,7 @@ sections = {
 
 `status` is [`ctx.status`](https://github.com/erdajt/wraith/blob/main/docs/lua/workspace.md#the-status): `mode`, `focus`, `provider`, `provider_kind`, `model`, `thinking`, `execution_mode`, `connected`, `tokens`, `context`, `busy`, `phase`, `queued`, `agents`, `agents_working`, `agents_asking`, `agent`, `commands_running`, `commands_waited`, `title`, `width`.
 
-the conversation's title sits in the row above the line. with wraith's `tips` setting on, the row of keys is there instead.
+with wraith's `tips` setting on, the row of keys is in the row above the line.
 
 to leave the line out:
 
@@ -104,7 +116,7 @@ an unknown option, section or component stops the package from loading, with a m
 
 ## requirements
 
-a wraith that offers `wraith.capabilities.status` and `regions`. pictures need `wraith.capabilities.images`.
+a wraith that offers `wraith.capabilities.status` and `regions`. pictures need `wraith.capabilities.images`. the corner needs a wraith with the `status` region slot; on an older one the header stays as it is.
 
 ## tests
 

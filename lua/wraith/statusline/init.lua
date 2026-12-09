@@ -6,8 +6,12 @@ local components = require("wraith.statusline.components")
 -- what the line shows unless it is told otherwise: lualine's six sections, three from the left and three from
 -- the right, on the row under the prompt.
 local defaults = {
-	-- footer: the row under the prompt. header: the top row, in place of wraith's own.
+	-- footer: the last row of the screen. header: the top row, in place of wraith's own.
 	position = "footer",
+	-- what stands at the right of wraith's header, a component a row and two at most, in place of what the line
+	-- now says: the editing mode, the thinking level, the execution mode and the context. false leaves the header
+	-- as wraith draws it. only with the line in the footer.
+	corner = { "title", "id" },
 	sections = {
 		a = { "mode" },
 		b = { "conversation", "agents" },
@@ -47,7 +51,9 @@ local marks = {
 	plain = { left = "", right = "", inner_left = "│", inner_right = "│" },
 }
 
-local options, region
+local options, region, corner
+-- the host is older than the corner: asked once, not with every change.
+local cornerless = false
 -- the sections dropped first when the line is wider than the screen.
 local narrow = { "c", "x", "b", "y" }
 
@@ -241,11 +247,61 @@ local function frame(status)
 	return { line }, spans
 end
 
+-- cornered builds the rows at the right of the header: the first in plain text, the second fainter.
+local function cornered(status)
+	local lines, spans = {}, {}
+	for row, component in ipairs(options.corner) do
+		local found = piece(component, status)
+		local text = ""
+		if found then
+			local base = { foreground = row == 1 and "fg" or "muted" }
+			local column = 0
+			local function add(part, own)
+				local style = base
+				if own then
+					style = {}
+					for key, value in pairs(own) do
+						style[key] = value
+					end
+				end
+				local count = runes(part)
+				if count > 0 then
+					spans[#spans + 1] = {
+						start = { line = row - 1, column = column },
+						["end"] = { line = row - 1, column = column + count },
+						style = style,
+					}
+				end
+				text, column = text .. part, column + count
+			end
+			add(found.text, found.style)
+			if found.rest then
+				add(found.rest)
+			end
+			if found.after then
+				add(found.after[1], found.after[2])
+			end
+		end
+		lines[row] = text
+	end
+	return lines, spans
+end
+
 -- draw puts the line on screen from what the host says the workspace is doing.
 local function draw(ctx)
 	local status = ctx and ctx.status
 	if not status then
 		return
+	end
+	if options.position == "footer" and #options.corner > 0 and not cornerless then
+		local lines, spans = cornered(status)
+		if corner and not pcall(wraith.regions.set, corner, { lines = lines, spans = spans }) then
+			corner = nil
+		end
+		if not corner then
+			local made, id = pcall(wraith.regions.create, { slot = "status", lines = lines, spans = spans })
+			corner, cornerless = made and id or nil, not made
+		end
 	end
 	local lines, spans = frame(status)
 	-- a region the host took back, as a reload does, is drawn anew.
@@ -313,6 +369,17 @@ local function configure(given)
 		end
 	end
 	set.sections = sections
+	if set.corner == false then
+		set.corner = {}
+	end
+	assert(type(set.corner) == "table" and #set.corner <= 2, "statusline corner is false or one or two components")
+	for _, component in ipairs(set.corner) do
+		local kind = type(component) == "table" and component[1] or component
+		assert(
+			type(kind) == "function" or type(kind) == "string" and known[kind],
+			"unknown statusline component: " .. tostring(kind)
+		)
+	end
 	assert(set.bar == "auto" or set.bar == true or set.bar == false, 'statusline bar is "auto", true or false')
 	for _, name in ipairs({ "glyphs", "modes", "thinking", "execution" }) do
 		assert(type(set[name]) == "table", "statusline " .. name .. " must be a table")
