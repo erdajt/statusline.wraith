@@ -1,5 +1,8 @@
 local M = {}
 
+-- loaded with the package: a callback has a short time to answer and none to spare for reading a module.
+local components = require("wraith.statusline.components")
+
 -- what the line shows unless it is told otherwise: lualine's six sections, three from the left and three from
 -- the right, on the row under the prompt.
 local defaults = {
@@ -53,7 +56,7 @@ local function piece(component, status)
 	end
 	local draw = name
 	if type(name) == "string" then
-		draw = require("wraith.statusline.components")[name]
+		draw = components[name]
 	end
 	local drawn, text, style, rest = pcall(draw, status, given, options)
 	if not drawn or type(text) ~= "string" or text == "" then
@@ -241,7 +244,7 @@ local function configure(given)
 	for name in pairs(defaults.sections) do
 		sections[name] = {}
 	end
-	local known = require("wraith.statusline.components")
+	local known = components
 	for name, components in pairs(set.sections) do
 		assert(sections[name], "unknown statusline section: " .. tostring(name))
 		assert(type(components) == "table", "statusline section " .. name .. " is a list of components")

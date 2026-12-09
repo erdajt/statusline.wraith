@@ -2,6 +2,8 @@
 -- to draw, or nothing to stay out of the line, and a style of its own when the section's is not the right one.
 local M = {}
 
+-- loaded with the package, not when the line is first drawn: a callback has a short time to answer.
+local logos = require("wraith.statusline.logos")
 local pictures = {}
 
 -- short writes a count of tokens the way a person reads it: 950, 2.7k, 128k, 1.2m.
@@ -48,7 +50,7 @@ local function logo(status, options)
 	if options.logos == "auto" and name and wraith.capabilities.images then
 		if pictures[name] == nil then
 			local made, picture = pcall(wraith.images.create, {
-				data = require("wraith.statusline.logos")[name],
+				data = logos[name],
 				columns = 2,
 				rows = 1,
 			})
