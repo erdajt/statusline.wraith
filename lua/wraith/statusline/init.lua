@@ -1,0 +1,300 @@
+local M = {}
+
+-- what the line shows unless it is told otherwise: lualine's six sections, three from the left and three from
+-- the right, on the row under the prompt.
+local defaults = {
+	-- footer: the row under the prompt. header: the top row, in place of wraith's own.
+	position = "footer",
+	sections = {
+		a = { "mode" },
+		b = { "conversation", "agents" },
+		c = { "activity", "commands" },
+		x = { "execution", "thinking" },
+		y = { "provider", "model" },
+		z = { "context" },
+	},
+	-- powerline: the arrows of a patched font. plain: bars any font has. or a table of the four marks.
+	separators = "powerline",
+	-- auto: the provider's mark as a picture where the terminal shows pictures, its glyph elsewhere.
+	-- glyph: never a picture. false: no mark at all.
+	logos = "auto",
+	glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
+	-- the colour of the two outer sections in each mode; any other mode takes insert's.
+	modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "variable" },
+}
+
+local marks = {
+	powerline = { left = "", right = "", inner_left = "", inner_right = "" },
+	plain = { left = "", right = "", inner_left = "│", inner_right = "│" },
+}
+
+local options, region
+-- the sections dropped first when the line is wider than the screen.
+local narrow = { "c", "x", "b", "y" }
+
+-- runes counts the characters of a text: spans are placed by character.
+local function runes(text)
+	local _, count = text:gsub("[^\128-\191]", "")
+	return count
+end
+
+-- cells counts the columns a text takes: a mark that sits on the character before it takes none.
+local function cells(text)
+	local _, above = text:gsub("\204[\128-\191]", "")
+	local _, below = text:gsub("\205[\128-\175]", "")
+	return runes(text) - above - below
+end
+
+-- piece asks one component for its text and for a style of its own, if it has one.
+local function piece(component, status)
+	local name, given = component, {}
+	if type(component) == "table" then
+		name, given = component[1], component
+	end
+	local draw = name
+	if type(name) == "string" then
+		draw = require("wraith.statusline.components")[name]
+	end
+	local drawn, text, style, rest = pcall(draw, status, given, options)
+	if not drawn or type(text) ~= "string" or text == "" then
+		return nil
+	end
+	-- rest is text after a piece with a style of its own, drawn in the section's style.
+	return {
+		text = text,
+		style = type(style) == "table" and style or nil,
+		rest = type(rest) == "string" and rest or nil,
+	}
+end
+
+-- frame builds the line and the spans that colour it for a screen of the given width.
+local function frame(status)
+	local sep = options.separators
+	local tone = options.modes[(status.mode or ""):match("^%a+")] or options.modes.INSERT
+	local styles = {
+		a = { foreground = "bg", background = tone, bold = true },
+		b = { foreground = "fg", background = "border" },
+		c = { foreground = "muted" },
+	}
+	styles.z, styles.y, styles.x = styles.a, styles.b, styles.c
+
+	local drawn = {}
+	for name, components in pairs(options.sections) do
+		drawn[name] = {}
+		for _, component in ipairs(components) do
+			drawn[name][#drawn[name] + 1] = piece(component, status)
+		end
+	end
+
+	-- build lays out one side: its sections in order, each with a space either side and its pieces set apart.
+	-- on the left an arrow follows a section and points into the next; on the right it leads and points back.
+	local function build(names, inner, edge, leading)
+		local parts, shown = {}, {}
+		for _, name in ipairs(names) do
+			if #drawn[name] > 0 then
+				shown[#shown + 1] = name
+			end
+		end
+		for index, name in ipairs(shown) do
+			local base = styles[name]
+			local section = { { " ", base } }
+			for at, found in ipairs(drawn[name]) do
+				if at > 1 then
+					section[#section + 1] = { " " .. inner .. " ", base }
+				end
+				local style = base
+				if found.style then
+					style = { background = base.background }
+					for key, value in pairs(found.style) do
+						style[key] = value
+					end
+				end
+				section[#section + 1] = { found.text, style }
+				if found.rest then
+					section[#section + 1] = { found.rest, base }
+				end
+			end
+			section[#section + 1] = { " ", base }
+			-- the arrow takes the colour of the section it belongs to, over the colour of the one beside it.
+			local beside = shown[leading and index - 1 or index + 1]
+			local arrow
+			if edge ~= "" and base.background then
+				arrow = { edge, { foreground = base.background, background = beside and styles[beside].background } }
+			end
+			if arrow and leading then
+				parts[#parts + 1] = arrow
+			end
+			for _, part in ipairs(section) do
+				parts[#parts + 1] = part
+			end
+			if arrow and not leading then
+				parts[#parts + 1] = arrow
+			end
+		end
+		return parts
+	end
+
+	local function width(parts)
+		local total = 0
+		for _, part in ipairs(parts) do
+			total = total + cells(part[1])
+		end
+		return total
+	end
+
+	local left, right
+	local screen = math.max(20, tonumber(status.width) or 80)
+	local dropping = 1
+	while true do
+		left = build({ "a", "b", "c" }, sep.inner_left, sep.left, false)
+		right = build({ "x", "y", "z" }, sep.inner_right, sep.right, true)
+		if width(left) + width(right) + 1 <= screen then
+			break
+		end
+		-- too wide: the middle sections give way first, one piece at a time, then the rest.
+		local dropped = false
+		while dropping <= #narrow and not dropped do
+			local pieces = drawn[narrow[dropping]]
+			if #pieces > 0 then
+				table.remove(pieces)
+				dropped = true
+			else
+				dropping = dropping + 1
+			end
+		end
+		if not dropped then
+			break
+		end
+	end
+
+	local line, spans, column = "", {}, 0
+	local function add(part)
+		local count = runes(part[1])
+		if part[2] and count > 0 then
+			spans[#spans + 1] = {
+				start = { line = 0, column = column },
+				["end"] = { line = 0, column = column + count },
+				style = part[2],
+			}
+		end
+		line, column = line .. part[1], column + count
+	end
+	for _, part in ipairs(left) do
+		add(part)
+	end
+	add({ string.rep(" ", math.max(1, screen - width(left) - width(right))) })
+	for _, part in ipairs(right) do
+		add(part)
+	end
+	return { line }, spans
+end
+
+-- draw puts the line on screen from what the host says the workspace is doing.
+local function draw(ctx)
+	local status = ctx and ctx.status
+	if not status then
+		return
+	end
+	local lines, spans = frame(status)
+	-- a region the host took back, as a reload does, is drawn anew.
+	if region and not pcall(wraith.regions.set, region, { lines = lines, spans = spans }) then
+		region = nil
+	end
+	if not region then
+		region = wraith.regions.create({ slot = options.position, lines = lines, spans = spans })
+	end
+end
+
+-- configure checks what the user gave against what the line knows, so a mistyped name says so.
+local function configure(given)
+	local set = {}
+	for name, value in pairs(defaults) do
+		set[name] = value
+	end
+	assert(given == nil or type(given) == "table", "statusline options must be a table")
+	for name, value in pairs(given or {}) do
+		assert(defaults[name] ~= nil, "unknown statusline option: " .. tostring(name))
+		set[name] = value
+	end
+	assert(set.position == "footer" or set.position == "header", "statusline position is footer or header")
+	assert(
+		set.logos == "auto" or set.logos == "glyph" or set.logos == false,
+		'statusline logos is "auto", "glyph" or false'
+	)
+	if type(set.separators) == "string" then
+		assert(marks[set.separators], 'statusline separators is "powerline", "plain" or a table')
+		set.separators = marks[set.separators]
+	end
+	assert(type(set.separators) == "table", 'statusline separators is "powerline", "plain" or a table')
+	local separators = {}
+	for name, mark in pairs(marks.plain) do
+		local value = set.separators[name]
+		assert(
+			value == nil or type(value) == "string" and #value <= 16,
+			"statusline separator " .. name .. " is a short text"
+		)
+		separators[name] = value or mark
+	end
+	set.separators = separators
+	assert(type(set.sections) == "table", "statusline sections must be a table")
+	local sections = {}
+	for name in pairs(defaults.sections) do
+		sections[name] = {}
+	end
+	local known = require("wraith.statusline.components")
+	for name, components in pairs(set.sections) do
+		assert(sections[name], "unknown statusline section: " .. tostring(name))
+		assert(type(components) == "table", "statusline section " .. name .. " is a list of components")
+		for _, component in ipairs(components) do
+			local kind = type(component) == "table" and component[1] or component
+			assert(
+				type(kind) == "function" or type(kind) == "string" and known[kind],
+				"unknown statusline component: " .. tostring(kind)
+			)
+		end
+		sections[name] = components
+	end
+	-- a section the user did not name keeps what it shows by default.
+	for name, components in pairs(defaults.sections) do
+		if set.sections[name] == nil then
+			sections[name] = components
+		end
+	end
+	set.sections = sections
+	for _, name in ipairs({ "glyphs", "modes" }) do
+		assert(type(set[name]) == "table", "statusline " .. name .. " must be a table")
+		local merged = {}
+		for key, value in pairs(defaults[name]) do
+			merged[key] = value
+		end
+		for key, value in pairs(set[name]) do
+			assert(
+				type(value) == "string" and #value <= 32,
+				"statusline " .. name .. "." .. tostring(key) .. " is a short text"
+			)
+			merged[key] = value
+		end
+		set[name] = merged
+	end
+	return set
+end
+
+-- setup draws the line and keeps it current: the host says when what it shows has changed.
+function M.setup(given)
+	assert(
+		wraith.capabilities.status and wraith.capabilities.regions,
+		"statusline needs a wraith that offers the status and regions"
+	)
+	options = configure(given)
+	for _, event in ipairs({ "ready", "session_changed", "status_changed" }) do
+		wraith.events.on(event, draw)
+	end
+end
+
+-- frame is what the line would be for a status: what a test or another extension reads.
+M.frame = function(status, given)
+	options = configure(given)
+	return frame(status)
+end
+
+return M
