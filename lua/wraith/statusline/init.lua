@@ -28,7 +28,12 @@ local defaults = {
 		high = "hint_cancel",
 		xhigh = "warn",
 		max = "hint_quit",
+		ultra = "variable",
 	},
+	-- a provider's own colours for its levels, by the name of its profile or its kind: { codex = { high = "warn" } }
+	providers = {},
+	-- a section's own colours over the ones the line works out: { b = { foreground = "fg", background = "#202020" } }
+	styles = {},
 	execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "hint_quit" },
 	bar = "auto",
 	-- the colour of the two outer sections in each mode; any other mode takes insert's.
@@ -113,6 +118,16 @@ local function frame(status)
 		c = { foreground = "fg", background = bar and mix(palette.bg, palette.fg, 0.07) or nil },
 	}
 	styles.z, styles.y, styles.x = styles.a, styles.b, styles.c
+	for name, own in pairs(options.styles) do
+		local style = {}
+		for key, value in pairs(styles[name]) do
+			style[key] = value
+		end
+		for key, value in pairs(own) do
+			style[key] = value
+		end
+		styles[name] = style
+	end
 
 	local drawn = {}
 	for name, components in pairs(options.sections) do
@@ -381,6 +396,28 @@ local function configure(given)
 			merged[key] = value
 		end
 		set[name] = merged
+	end
+	assert(type(set.providers) == "table", "statusline providers must be a table")
+	for provider, levels in pairs(set.providers) do
+		assert(type(levels) == "table", "statusline providers." .. tostring(provider) .. " is a table of levels")
+		for level, colour in pairs(levels) do
+			assert(
+				type(colour) == "string" and #colour <= 32,
+				"statusline providers." .. tostring(provider) .. "." .. tostring(level) .. " is a short text"
+			)
+		end
+	end
+	assert(type(set.styles) == "table", "statusline styles must be a table")
+	for name, style in pairs(set.styles) do
+		assert(defaults.sections[name], "unknown statusline section: " .. tostring(name))
+		assert(type(style) == "table", "statusline styles." .. name .. " is a table")
+		for key, value in pairs(style) do
+			assert(
+				(key == "foreground" or key == "background") and type(value) == "string" and #value <= 32
+					or key == "bold" and type(value) == "boolean",
+				"statusline styles." .. name .. " takes foreground, background and bold"
+			)
+		end
 	end
 	return set
 end

@@ -38,7 +38,11 @@ with `corner = false` the title is not on screen unless a section names `title`.
 
 the two outer sections are the theme's background colour on the colour of the mode. the two beside them are the colour of the mode on a shade mixed from the theme, a little lighter than its background. the middle is plain text. where the theme draws its own background the middle is a bar across the row in a fainter shade; where you keep the terminal's background (`appearance.background: inherit`) the middle keeps it too. `bar = true` or `bar = false` says so either way.
 
-each thinking level has a colour, whichever provider names it: `off` muted, `auto` the second colour, `minimal` and `low` blue, `medium` the accent, `high` yellow, `xhigh` orange, `max` red. `thinking` and `execution` change them by name.
+each thinking level has a colour, whichever provider names it: `off` muted, `auto` the second colour, `minimal` and `low` blue, `medium` the accent, `high` yellow, `xhigh` orange, `max` red, `ultra` the colour of a variable; a level with no colour named takes the accent. `thinking` and `execution` change them by name, and `providers` gives one provider its own, by the name of its profile or by its kind: `providers = { codex = { high = "warn" } }`.
+
+`styles` gives a section its own colours over the ones worked out above, for any of `a`, `b`, `c`, `x`, `y`, `z`: `styles = { b = { foreground = "fg", background = "#202020" }, c = { bold = true } }`. a colour is a name of the theme or a `#rrggbb` value.
+
+the line is one row, and wraith has two places for one: `position = "footer"`, the last row, and `position = "header"`, the first.
 
 ## logos
 
@@ -75,7 +79,9 @@ require("shroud").setup({
 			modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "variable" },
 			glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
 			-- the colour of each thinking level and each execution mode
-			thinking = { off = "muted", auto = "second", low = "hint_refresh", medium = "accent", high = "hint_cancel", xhigh = "warn", max = "hint_quit" },
+			thinking = { off = "muted", auto = "second", low = "hint_refresh", medium = "accent", high = "hint_cancel", xhigh = "warn", max = "hint_quit", ultra = "variable" },
+			providers = {}, -- a provider's own colours for its levels: { codex = { high = "warn" } }
+			styles = {}, -- a section's own colours: { b = { foreground = "fg", background = "#202020" } }
 			execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "hint_quit" },
 			bar = "auto", -- a bar across the row where the theme draws its background
 		},

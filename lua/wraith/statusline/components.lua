@@ -119,13 +119,18 @@ function M.execution(status, _, options)
 	return mode:upper(), { foreground = options.execution[mode] or "fg", bold = true }
 end
 
--- thinking is the thinking level, the word in plain text and the level in the colour of the level.
+-- thinking is the thinking level, the word in plain text and the level in the colour of the level: the provider's
+-- own where it has one, a level no colour is named for in the accent.
 function M.thinking(status, _, options)
 	local level = status.thinking
 	if not level or level == "" then
 		return nil
 	end
-	return "think ", nil, nil, { level, { foreground = options.thinking[level] or "accent", bold = true } }
+	local own = options.providers[status.provider] or options.providers[status.provider_kind] or {}
+	return "think ",
+		nil,
+		nil,
+		{ level, { foreground = own[level] or options.thinking[level] or "accent", bold = true } }
 end
 
 -- provider is the provider's mark and the name of its profile.
