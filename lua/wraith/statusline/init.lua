@@ -13,10 +13,7 @@ local defaults = {
 		y = { "provider", "model" },
 		z = { "context" },
 	},
-	-- powerline: the arrows of a patched font. plain: bars any font has. or a table of the four marks.
 	separators = "powerline",
-	-- auto: the provider's mark as a picture where the terminal shows pictures, its glyph elsewhere.
-	-- glyph: never a picture. false: no mark at all.
 	logos = "auto",
 	glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
 	thinking = {
@@ -30,13 +27,10 @@ local defaults = {
 		max = "hint_quit",
 		ultra = "variable",
 	},
-	-- a provider's own colours for its levels, by the name of its profile or its kind: { codex = { high = "warn" } }
 	providers = {},
-	-- a section's own colours over the ones the line works out: { b = { foreground = "fg", background = "#202020" } }
 	styles = {},
 	execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "hint_quit" },
 	bar = "auto",
-	-- the colour of the two outer sections in each mode; any other mode takes insert's.
 	modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "variable" },
 }
 
@@ -172,7 +166,6 @@ local function frame(status)
 				end
 			end
 			section[#section + 1] = { " ", base }
-			-- the arrow takes the colour of the section it belongs to, over the colour of the one beside it.
 			local beside = shown[leading and index - 1 or index + 1]
 			local arrow
 			if edge ~= "" and base.background then
@@ -191,6 +184,7 @@ local function frame(status)
 		return parts
 	end
 
+	-- too wide: the middle sections give way first, one piece at a time, then the rest.
 	local function width(parts)
 		local total = 0
 		for _, part in ipairs(parts) do
@@ -208,7 +202,6 @@ local function frame(status)
 		if width(left) + width(right) + 1 <= screen then
 			break
 		end
-		-- too wide: the middle sections give way first, one piece at a time, then the rest.
 		local dropped = false
 		while dropping <= #narrow and not dropped do
 			local pieces = drawn[narrow[dropping]]
@@ -287,6 +280,7 @@ local function cornered(status)
 end
 
 -- draw puts the line on screen from what the host says the workspace is doing.
+-- a region the host took back, as a reload does, is drawn anew.
 local function draw(ctx)
 	local status = ctx and ctx.status
 	if not status then
@@ -305,7 +299,6 @@ local function draw(ctx)
 		end
 	end
 	local lines, spans = frame(status)
-	-- a region the host took back, as a reload does, is drawn anew.
 	if region and not pcall(wraith.regions.set, region, { lines = lines, spans = spans }) then
 		region = nil
 	end
@@ -363,7 +356,6 @@ local function configure(given)
 		end
 		sections[name] = components
 	end
-	-- a section the user did not name keeps what it shows by default.
 	for name, components in pairs(defaults.sections) do
 		if set.sections[name] == nil then
 			sections[name] = components

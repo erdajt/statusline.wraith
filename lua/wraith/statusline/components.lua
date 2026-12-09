@@ -41,6 +41,7 @@ local function brand(status)
 end
 
 -- logo is the provider's mark: a picture in two cells where the terminal shows pictures, a glyph elsewhere.
+-- a terminal that shows no pictures answers nil, and the glyph is drawn from then on.
 local function logo(status, options)
 	if options.logos == false then
 		return nil
@@ -53,7 +54,6 @@ local function logo(status, options)
 				columns = 2,
 				rows = 1,
 			})
-			-- a terminal that shows no pictures answers nil, and the glyph is drawn from then on.
 			pictures[name] = made and picture or false
 		end
 		if pictures[name] then
@@ -134,6 +134,7 @@ function M.thinking(status, _, options)
 end
 
 -- provider is the provider's mark and the name of its profile.
+-- a picture is told apart by its colour, so it is a piece of its own before the name.
 function M.provider(status, _, options)
 	local mark, foreground = logo(status, options)
 	local name = status.connected == false and "offline" or status.provider or ""
@@ -141,7 +142,6 @@ function M.provider(status, _, options)
 		return name
 	end
 	if foreground then
-		-- a picture is told apart by its colour, so it is a piece of its own before the name.
 		return mark, { foreground = foreground }, " " .. name
 	end
 	return mark .. " " .. name
