@@ -1,16 +1,9 @@
 local M = {}
 
--- loaded with the package: a callback has a short time to answer and none to spare for reading a module.
 local components = require("wraith.statusline.components")
 
--- what the line shows unless it is told otherwise: lualine's six sections, three from the left and three from
--- the right, on the row under the prompt.
 local defaults = {
-	-- footer: the last row of the screen. header: the top row, in place of wraith's own.
 	position = "footer",
-	-- what stands at the right of wraith's header, a component a row and two at most, in place of what the line
-	-- now says: the editing mode, the thinking level, the execution mode and the context. false leaves the header
-	-- as wraith draws it. only with the line in the footer.
 	corner = { "title", "id" },
 	sections = {
 		a = { "mode" },
@@ -26,7 +19,6 @@ local defaults = {
 	-- glyph: never a picture. false: no mark at all.
 	logos = "auto",
 	glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
-	-- the colour of each thinking level; a level not named here takes the accent.
 	thinking = {
 		off = "muted",
 		auto = "second",
@@ -37,10 +29,7 @@ local defaults = {
 		xhigh = "warn",
 		max = "hint_quit",
 	},
-	-- the colour of each execution mode.
 	execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "hint_quit" },
-	-- auto: a bar across the row where the theme draws its background, the terminal's own where it is kept.
-	-- true and false say so either way.
 	bar = "auto",
 	-- the colour of the two outer sections in each mode; any other mode takes insert's.
 	modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "variable" },
@@ -52,7 +41,6 @@ local marks = {
 }
 
 local options, region, corner
--- the host is older than the corner: asked once, not with every change.
 local cornerless = false
 -- the sections dropped first when the line is wider than the screen.
 local narrow = { "c", "x", "b", "y" }
@@ -104,10 +92,8 @@ local function piece(component, status)
 	if not drawn or type(text) ~= "string" or text == "" then
 		return nil
 	end
-	-- rest is text after a piece with a style of its own, drawn in the section's style. after is one more piece
-	-- with a style of its own, as the level beside the word thinking is.
 	return {
-		text = text,
+		text = (text:gsub("%c+", " ")),
 		style = type(style) == "table" and style or nil,
 		rest = type(rest) == "string" and rest or nil,
 		after = type(after) == "table" and type(after[1]) == "string" and after or nil,
@@ -118,7 +104,6 @@ end
 local function frame(status)
 	local sep = options.separators
 	local tone = options.modes[(status.mode or ""):match("^%a+")] or options.modes.INSERT
-	-- the two inner sections sit on shades mixed from the theme: lighter than its background, darker than its text.
 	local palette = status.palette or {}
 	local raised = mix(palette.bg, palette.fg, 0.16) or "border"
 	local bar = options.bar == true or options.bar == "auto" and status.background ~= "inherit"
@@ -153,7 +138,6 @@ local function frame(status)
 				if at > 1 then
 					section[#section + 1] = { " " .. inner .. " ", base }
 				end
-				-- a piece's own style is laid over the section's, which keeps its background.
 				local function over(own)
 					if not own then
 						return base
@@ -296,11 +280,13 @@ local function draw(ctx)
 	if options.position == "footer" and #options.corner > 0 and not cornerless then
 		local lines, spans = cornered(status)
 		if corner and not pcall(wraith.regions.set, corner, { lines = lines, spans = spans }) then
+			pcall(wraith.regions.delete, corner)
 			corner = nil
 		end
 		if not corner then
 			local made, id = pcall(wraith.regions.create, { slot = "status", lines = lines, spans = spans })
-			corner, cornerless = made and id or nil, not made
+			corner = made and id or nil
+			cornerless = not made and tostring(id):find("region slot", 1, true) ~= nil
 		end
 	end
 	local lines, spans = frame(status)

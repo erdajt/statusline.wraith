@@ -2,7 +2,6 @@
 -- to draw, or nothing to stay out of the line, and a style of its own when the section's is not the right one.
 local M = {}
 
--- loaded with the package, not when the line is first drawn: a callback has a short time to answer.
 local logos = require("wraith.statusline.logos")
 local pictures = {}
 
