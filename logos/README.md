@@ -1,6 +1,6 @@
 # logos
 
-the outlines the pictures in `lua/wraith/statusline/logos.lua` were drawn from, each rendered at 64 by 64 in one colour.
+the outlines the pictures in `lua/wraith/statusline/logos.lua` were drawn from, each rendered in one colour at 46 by 46 and centred on 64 by 64, so the mark has a margin in its two cells.
 
 | file | mark | from |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ to draw one again:
 
 ```sh
 printf 'path{fill:#D97757}' > style.css
-rsvg-convert -w 64 -h 64 --stylesheet style.css claude.svg -o claude.png
+rsvg-convert -w 46 -h 46 --stylesheet style.css claude.svg -o claude.png
+magick claude.png -background none -gravity center -extent 64x64 claude.png
 base64 -w0 claude.png
 ```

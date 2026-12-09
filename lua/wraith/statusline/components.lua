@@ -111,18 +111,22 @@ function M.activity(status)
 	return text, { foreground = "accent" }
 end
 
-function M.execution(status)
-	if status.execution_mode == "dangerous" then
-		return "dangerous", { foreground = "warn", bold = true }
-	end
-	return status.execution_mode
-end
-
-function M.thinking(status)
-	if not status.thinking or status.thinking == "" or status.thinking == "off" then
+-- execution is the execution mode, in the colour of the mode.
+function M.execution(status, _, options)
+	local mode = status.execution_mode
+	if not mode or mode == "" then
 		return nil
 	end
-	return "think " .. status.thinking
+	return mode, { foreground = options.execution[mode] or "fg", bold = mode ~= "manual" }
+end
+
+-- thinking is the thinking level, the word in plain text and the level in the colour of the level.
+function M.thinking(status, _, options)
+	local level = status.thinking
+	if not level or level == "" then
+		return nil
+	end
+	return "think ", nil, nil, { level, { foreground = options.thinking[level] or "accent", bold = true } }
 end
 
 -- provider is the provider's mark and the name of its profile.

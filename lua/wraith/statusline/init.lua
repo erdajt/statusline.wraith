@@ -22,6 +22,22 @@ local defaults = {
 	-- glyph: never a picture. false: no mark at all.
 	logos = "auto",
 	glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
+	-- the colour of each thinking level; a level not named here takes the accent.
+	thinking = {
+		off = "muted",
+		auto = "second",
+		minimal = "hint_refresh",
+		low = "hint_refresh",
+		medium = "accent",
+		high = "hint_cancel",
+		xhigh = "warn",
+		max = "hint_quit",
+	},
+	-- the colour of each execution mode.
+	execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "hint_quit" },
+	-- auto: a bar across the row where the theme draws its background, the terminal's own where it is kept.
+	-- true and false say so either way.
+	bar = "auto",
 	-- the colour of the two outer sections in each mode; any other mode takes insert's.
 	modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "variable" },
 }
@@ -48,6 +64,26 @@ local function cells(text)
 	return runes(text) - above - below
 end
 
+-- mix blends two hex colours: how much of the second is laid over the first.
+local function mix(under, over, share)
+	local function parts(hex)
+		local r, g, b = tostring(hex):match("^#(%x%x)(%x%x)(%x%x)$")
+		if not r then
+			return nil
+		end
+		return tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)
+	end
+	local r1, g1, b1 = parts(under)
+	local r2, g2, b2 = parts(over)
+	if not r1 or not r2 then
+		return nil
+	end
+	local function blend(a, b)
+		return math.floor(a + (b - a) * share + 0.5)
+	end
+	return string.format("#%02x%02x%02x", blend(r1, r2), blend(g1, g2), blend(b1, b2))
+end
+
 -- piece asks one component for its text and for a style of its own, if it has one.
 local function piece(component, status)
 	local name, given = component, {}
@@ -58,15 +94,17 @@ local function piece(component, status)
 	if type(name) == "string" then
 		draw = components[name]
 	end
-	local drawn, text, style, rest = pcall(draw, status, given, options)
+	local drawn, text, style, rest, after = pcall(draw, status, given, options)
 	if not drawn or type(text) ~= "string" or text == "" then
 		return nil
 	end
-	-- rest is text after a piece with a style of its own, drawn in the section's style.
+	-- rest is text after a piece with a style of its own, drawn in the section's style. after is one more piece
+	-- with a style of its own, as the level beside the word thinking is.
 	return {
 		text = text,
 		style = type(style) == "table" and style or nil,
 		rest = type(rest) == "string" and rest or nil,
+		after = type(after) == "table" and type(after[1]) == "string" and after or nil,
 	}
 end
 
@@ -74,10 +112,14 @@ end
 local function frame(status)
 	local sep = options.separators
 	local tone = options.modes[(status.mode or ""):match("^%a+")] or options.modes.INSERT
+	-- the two inner sections sit on shades mixed from the theme: lighter than its background, darker than its text.
+	local palette = status.palette or {}
+	local raised = mix(palette.bg, palette.fg, 0.16) or "border"
+	local bar = options.bar == true or options.bar == "auto" and status.background ~= "inherit"
 	local styles = {
 		a = { foreground = "bg", background = tone, bold = true },
-		b = { foreground = "fg", background = "border" },
-		c = { foreground = "muted" },
+		b = { foreground = tone, background = raised, bold = true },
+		c = { foreground = "fg", background = bar and mix(palette.bg, palette.fg, 0.07) or nil },
 	}
 	styles.z, styles.y, styles.x = styles.a, styles.b, styles.c
 
@@ -105,16 +147,23 @@ local function frame(status)
 				if at > 1 then
 					section[#section + 1] = { " " .. inner .. " ", base }
 				end
-				local style = base
-				if found.style then
-					style = { background = base.background }
-					for key, value in pairs(found.style) do
+				-- a piece's own style is laid over the section's, which keeps its background.
+				local function over(own)
+					if not own then
+						return base
+					end
+					local style = { background = base.background }
+					for key, value in pairs(own) do
 						style[key] = value
 					end
+					return style
 				end
-				section[#section + 1] = { found.text, style }
+				section[#section + 1] = { found.text, over(found.style) }
 				if found.rest then
 					section[#section + 1] = { found.rest, base }
+				end
+				if found.after then
+					section[#section + 1] = { found.after[1], over(found.after[2]) }
 				end
 			end
 			section[#section + 1] = { " ", base }
@@ -185,7 +234,7 @@ local function frame(status)
 	for _, part in ipairs(left) do
 		add(part)
 	end
-	add({ string.rep(" ", math.max(1, screen - width(left) - width(right))) })
+	add({ string.rep(" ", math.max(1, screen - width(left) - width(right))), styles.c })
 	for _, part in ipairs(right) do
 		add(part)
 	end
@@ -264,7 +313,8 @@ local function configure(given)
 		end
 	end
 	set.sections = sections
-	for _, name in ipairs({ "glyphs", "modes" }) do
+	assert(set.bar == "auto" or set.bar == true or set.bar == false, 'statusline bar is "auto", true or false')
+	for _, name in ipairs({ "glyphs", "modes", "thinking", "execution" }) do
 		assert(type(set[name]) == "table", "statusline " .. name .. " must be a table")
 		local merged = {}
 		for key, value in pairs(defaults[name]) do
