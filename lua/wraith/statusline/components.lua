@@ -167,8 +167,44 @@ function M.provider(status, _, options)
 	return mark .. " " .. name
 end
 
-function M.model(status)
-	return status.model
+-- brief is the part of a model's id that tells it apart: no publisher or path before it, and no file format,
+-- quantisation, date or "latest" after it. a tag that says a size, as in qwen3-coder:30b, stays.
+local function brief(id)
+	local name = id:match("([^/]+)$") or id
+	local base, tag = name:match("^(.-):([^:]*)$")
+	if base and base ~= "" then
+		local said = tag ~= "" and tag ~= "latest" and not tag:match("^[iI]?[qQ]%d") and not tag:match("^[fF][pP]?%d+$")
+		name = said and base .. ":" .. tag or base
+	end
+	name = name:gsub("[%-_.][gG][gG][uU][fF]$", "")
+	name = name:gsub("[%-_][iI]?[qQ]%d[%w_]*$", "")
+	name = name:gsub("[%-_][fF][pP]?%d+$", "")
+	name = name:gsub("[%-@]%d%d%d%d%d%d%d%d$", "")
+	return name
+end
+
+-- model is the model's name in brief, cut where it is longer than the width given, 24 by default.
+-- { "model", width = 32 } gives it more room and { "model", full = true } the whole id.
+function M.model(status, given)
+	local name = status.model
+	if type(name) ~= "string" or name == "" then
+		return nil
+	end
+	if not (given and given.full) then
+		name = brief(name)
+	end
+	local width = math.max(4, tonumber(given and given.width) or 24)
+	local kept, count = {}, 0
+	for letter in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		count = count + 1
+		if count <= width then
+			kept[count] = letter
+		end
+	end
+	if count > width then
+		return table.concat(kept, "", 1, width - 1) .. "…"
+	end
+	return name
 end
 
 function M.tokens(status)

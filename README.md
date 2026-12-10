@@ -18,12 +18,14 @@ it ships with wraith and loads through Shroud. it is drawn from the status wrait
 | `b` | `conversation`, `agents` | your conversation or the agent you went into; agents at work of all there are, and those that ask you |
 | `c` | `activity`, `commands` | what the reply is doing and how many prompts wait; commands that still run |
 | `x` | `execution`, `thinking` | manual, blocks, auto or dangerous, in the colour of the mode; the thinking level, in the colour of the level |
-| `y` | `provider`, `model` | the provider's logo and profile; the model |
+| `y` | `provider`, `model` | the provider's logo and profile; the model, by the part of its id that tells it apart |
 | `z` | `context` | tokens taken of the context, and how much is left |
 
 `a`, `b`, `c` fill from the left and `x`, `y`, `z` from the right. on a screen too narrow for all of it the middle gives way first: `c`, then `x`, `b` and `y`, one component at a time, and the mode and the context stay.
 
 the other components are `tokens`, the count alone, `title`, the conversation's title, and `id`, its short id.
+
+`model` leaves out what does not tell a model apart: the publisher or path before its name, and a file format, quantisation, date or `latest` after it, so `hf.co/someone/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M` reads `Qwen3.5-9B-heretic-v2` and `qwen3-coder:30b` stays as it is. a name still longer than 24 characters is cut. `{ "model", width = 32 }` gives it more room and `{ "model", full = true }` shows the whole id.
 
 ## the header
 
