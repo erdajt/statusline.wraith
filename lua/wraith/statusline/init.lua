@@ -8,7 +8,7 @@ local defaults = {
 	corner = { "title", "id" },
 	sections = {
 		a = { "mode" },
-		b = { "conversation", "agents" },
+		b = { "branch", "conversation", "agents" },
 		c = { "activity", "commands" },
 		x = { "execution", "thinking" },
 		y = { "provider", "model" },
@@ -17,7 +17,7 @@ local defaults = {
 	separators = "powerline",
 	logos = "auto",
 	logo_colour = "theme",
-	glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
+	glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇", branch = "\238\130\160" },
 	thinking = {
 		off = "muted",
 		auto = "second",

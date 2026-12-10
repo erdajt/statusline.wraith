@@ -15,7 +15,7 @@ it ships with wraith and loads through Shroud. it is drawn from the status wrait
 | section | by default | |
 | --- | --- | --- |
 | `a` | `mode` | the editing mode, in the colour of the mode |
-| `b` | `conversation`, `agents` | your conversation or the agent you went into; agents at work of all there are, and those that ask you |
+| `b` | `branch`, `conversation`, `agents` | the git branch of the working directory; the agent you went into; agents at work of all there are, and those that ask you |
 | `c` | `activity`, `commands` | what the reply is doing and how many prompts wait; commands that still run |
 | `x` | `execution`, `thinking` | manual, blocks, auto or dangerous, in the colour of the mode; the thinking level, in the colour of the level |
 | `y` | `provider`, `model` | the provider's logo and profile; the model, by the part of its id that tells it apart |
@@ -26,6 +26,8 @@ it ships with wraith and loads through Shroud. it is drawn from the status wrait
 the other components are `tokens`, the count alone, `title`, the conversation's title, and `id`, its short id.
 
 `model` leaves out what does not tell a model apart: the publisher or path before its name, and a file format, quantisation, date or `latest` after it, so `hf.co/someone/Qwen3.5-9B-heretic-v2-GGUF:Q5_K_M` reads `Qwen3.5-9B-heretic-v2` and `qwen3-coder:30b` stays as it is. a name still longer than 24 characters is cut. `{ "model", width = 32 }` gives it more room and `{ "model", full = true }` shows the whole id.
+
+`branch` is the branch the working directory's repository is on, behind git's mark as a patched font draws it. a commit checked out on its own shows by its first seven characters, and a directory with no repository reads `[No Name]`. a name longer than 24 characters is cut, and `{ "branch", width = 40 }` gives it more room. `glyphs = { branch = "⎇" }` draws the mark with a character any font has.
 
 ## the header
 
@@ -72,7 +74,7 @@ logo_colour = "brand", -- the brand's own colours
 logo_colour = "fg", -- one colour: a name of the theme, a hue or #rrggbb
 ```
 
-`glyphs` sets the glyph for `anthropic`, `openai`, `ollama` and `other`. `WRAITH_IMAGES=0` in the environment keeps pictures off in every extension. where the outlines are from is in [logos](logos/README.md).
+`glyphs` sets the glyph for `anthropic`, `openai`, `ollama` and `other`, and git's mark for `branch`. `WRAITH_IMAGES=0` in the environment keeps pictures off in every extension. where the outlines are from is in [logos](logos/README.md).
 
 ## configuration
 
@@ -88,7 +90,7 @@ require("shroud").setup({
 			corner = { "title", "id" }, -- at the right of wraith's header, in place of what the line says
 			sections = {
 				a = { "mode" },
-				b = { "conversation", "agents" },
+				b = { "branch", "conversation", "agents" },
 				c = { "activity", "commands" },
 				x = { "execution", "thinking" },
 				y = { "provider", "model" },
@@ -96,7 +98,7 @@ require("shroud").setup({
 			},
 			-- the colour of the two outer sections in each mode
 			modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "green" },
-			glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
+			glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇", branch = "" },
 			-- the colour of each thinking level and each execution mode
 			thinking = { off = "muted", auto = "second", low = "blue", medium = "accent", high = "yellow", xhigh = "warn", max = "red", ultra = "green" },
 			providers = {}, -- a provider's own colours for its levels: { codex = { high = "warn" } }

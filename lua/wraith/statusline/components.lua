@@ -87,12 +87,37 @@ function M.mode(status)
 	return (tostring(status.mode or ""):gsub("%s+$", ""))
 end
 
--- conversation names what is on screen: your own conversation, or the agent you went into.
+-- cut keeps a name inside the width given, with a mark where the rest was.
+local function cut(name, width)
+	local kept, count = {}, 0
+	for letter in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+		count = count + 1
+		if count <= width then
+			kept[count] = letter
+		end
+	end
+	if count > width then
+		return table.concat(kept, "", 1, width - 1) .. "…"
+	end
+	return name
+end
+
+-- branch is the git branch of the working directory behind git's mark, cut where it is longer than the width
+-- given, 24 by default. a directory with no branch to name says so, as an editor does for a buffer with no file.
+function M.branch(status, given, options)
+	local name = status.branch
+	if type(name) ~= "string" or name == "" then
+		name = "[No Name]"
+	end
+	return options.glyphs.branch .. " " .. cut(name, math.max(4, tonumber(given and given.width) or 24))
+end
+
+-- conversation names the agent you went into, and nothing while your own conversation is on screen.
 function M.conversation(status)
 	if status.agent and status.agent ~= "" then
 		return "● " .. status.agent
 	end
-	return "⌂ main"
+	return nil
 end
 
 -- agents counts the agents of your conversation: those at work of all there are, and those that ask you.
@@ -193,18 +218,7 @@ function M.model(status, given)
 	if not (given and given.full) then
 		name = brief(name)
 	end
-	local width = math.max(4, tonumber(given and given.width) or 24)
-	local kept, count = {}, 0
-	for letter in name:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-		count = count + 1
-		if count <= width then
-			kept[count] = letter
-		end
-	end
-	if count > width then
-		return table.concat(kept, "", 1, width - 1) .. "…"
-	end
-	return name
+	return cut(name, math.max(4, tonumber(given and given.width) or 24))
 end
 
 function M.tokens(status)
