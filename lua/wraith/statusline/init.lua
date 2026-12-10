@@ -1,6 +1,7 @@
 local M = {}
 
 local components = require("wraith.statusline.components")
+local tones = require("wraith.statusline.tones")
 
 local defaults = {
 	position = "footer",
@@ -15,27 +16,33 @@ local defaults = {
 	},
 	separators = "powerline",
 	logos = "auto",
+	logo_colour = "theme",
 	glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
 	thinking = {
 		off = "muted",
 		auto = "second",
-		minimal = "hint_refresh",
-		low = "hint_refresh",
+		minimal = "blue",
+		low = "blue",
 		medium = "accent",
-		high = "hint_cancel",
+		high = "yellow",
 		xhigh = "warn",
-		max = "hint_quit",
-		ultra = "variable",
+		max = "red",
+		ultra = "green",
 	},
 	providers = {},
 	styles = {},
-	execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "hint_quit" },
+	execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "red" },
 	bar = "auto",
-	modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "variable" },
+	modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "green" },
 }
 
 local marks = {
-	powerline = { left = "", right = "", inner_left = "", inner_right = "" },
+	powerline = {
+		left = "\238\130\176",
+		right = "\238\130\178",
+		inner_left = "\238\130\177",
+		inner_right = "\238\130\179",
+	},
 	plain = { left = "", right = "", inner_left = "│", inner_right = "│" },
 }
 
@@ -55,26 +62,6 @@ local function cells(text)
 	local _, above = text:gsub("\204[\128-\191]", "")
 	local _, below = text:gsub("\205[\128-\175]", "")
 	return runes(text) - above - below
-end
-
--- mix blends two hex colours: how much of the second is laid over the first.
-local function mix(under, over, share)
-	local function parts(hex)
-		local r, g, b = tostring(hex):match("^#(%x%x)(%x%x)(%x%x)$")
-		if not r then
-			return nil
-		end
-		return tonumber(r, 16), tonumber(g, 16), tonumber(b, 16)
-	end
-	local r1, g1, b1 = parts(under)
-	local r2, g2, b2 = parts(over)
-	if not r1 or not r2 then
-		return nil
-	end
-	local function blend(a, b)
-		return math.floor(a + (b - a) * share + 0.5)
-	end
-	return string.format("#%02x%02x%02x", blend(r1, r2), blend(g1, g2), blend(b1, b2))
 end
 
 -- piece asks one component for its text and for a style of its own, if it has one.
@@ -104,12 +91,11 @@ local function frame(status)
 	local sep = options.separators
 	local tone = options.modes[(status.mode or ""):match("^%a+")] or options.modes.INSERT
 	local palette = status.palette or {}
-	local raised = mix(palette.bg, palette.fg, 0.16) or "border"
 	local bar = options.bar == true or options.bar == "auto" and status.background ~= "inherit"
 	local styles = {
 		a = { foreground = "bg", background = tone, bold = true },
-		b = { foreground = tone, background = raised, bold = true },
-		c = { foreground = "fg", background = bar and mix(palette.bg, palette.fg, 0.07) or nil },
+		b = { foreground = tone, background = "border" },
+		c = { foreground = "fg", background = bar and tones.mix(palette.bg, palette.border, 0.4) or nil },
 	}
 	styles.z, styles.y, styles.x = styles.a, styles.b, styles.c
 	for name, own in pairs(options.styles) do
@@ -131,8 +117,29 @@ local function frame(status)
 		end
 	end
 
+	-- grounded is a section's style on the background it is drawn on: a section that is one piece with a
+	-- background of its own takes that one whole, so its arrow and its edges are of a piece with it.
+	local function grounded(name)
+		local base, pieces = styles[name], drawn[name]
+		local own = #pieces == 1 and pieces[1].style and pieces[1].style.background
+		if not own then
+			return base
+		end
+		return { foreground = base.foreground, background = own, bold = base.bold }
+	end
+
+	-- between is the style of the mark between two pieces of a section: fainter than what it sets apart.
+	local function between(name, base)
+		local faint = "muted"
+		if name == "a" or name == "z" then
+			faint = tones.mix(tones.hex(base.background, palette), tones.hex(base.foreground, palette), 0.5)
+		end
+		return { foreground = faint or base.foreground, background = base.background }
+	end
+
 	-- build lays out one side: its sections in order, each with a space either side and its pieces set apart.
 	-- on the left an arrow follows a section and points into the next; on the right it leads and points back.
+	-- no arrow stands between two sections of one background, nor between the middle and the row it is part of.
 	local function build(names, inner, edge, leading)
 		local parts, shown = {}, {}
 		for _, name in ipairs(names) do
@@ -141,11 +148,11 @@ local function frame(status)
 			end
 		end
 		for index, name in ipairs(shown) do
-			local base = styles[name]
+			local base = grounded(name)
 			local section = { { " ", base } }
 			for at, found in ipairs(drawn[name]) do
 				if at > 1 then
-					section[#section + 1] = { " " .. inner .. " ", base }
+					section[#section + 1] = { " " .. inner .. " ", between(name, base) }
 				end
 				local function over(own)
 					if not own then
@@ -168,8 +175,12 @@ local function frame(status)
 			section[#section + 1] = { " ", base }
 			local beside = shown[leading and index - 1 or index + 1]
 			local arrow
-			if edge ~= "" and base.background then
-				arrow = { edge, { foreground = base.background, background = beside and styles[beside].background } }
+			local behind = styles.c.background
+			if beside then
+				behind = grounded(beside).background
+			end
+			if edge ~= "" and base.background and base.background ~= behind then
+				arrow = { edge, { foreground = base.background, background = behind } }
 			end
 			if arrow and leading then
 				parts[#parts + 1] = arrow
@@ -224,7 +235,11 @@ local function frame(status)
 			spans[#spans + 1] = {
 				start = { line = 0, column = column },
 				["end"] = { line = 0, column = column + count },
-				style = part[2],
+				style = {
+					foreground = tones.colour(part[2].foreground, palette),
+					background = tones.colour(part[2].background, palette),
+					bold = part[2].bold,
+				},
 			}
 		end
 		line, column = line .. part[1], column + count
@@ -249,13 +264,12 @@ local function cornered(status)
 			local base = { foreground = row == 1 and "fg" or "muted" }
 			local column = 0
 			local function add(part, own)
-				local style = base
-				if own then
-					style = {}
-					for key, value in pairs(own) do
-						style[key] = value
-					end
+				local style = {}
+				for key, value in pairs(own or base) do
+					style[key] = value
 				end
+				style.foreground = tones.colour(style.foreground, status.palette)
+				style.background = tones.colour(style.background, status.palette)
 				local count = runes(part)
 				if count > 0 then
 					spans[#spans + 1] = {
@@ -322,6 +336,10 @@ local function configure(given)
 	assert(
 		set.logos == "auto" or set.logos == "glyph" or set.logos == false,
 		'statusline logos is "auto", "glyph" or false'
+	)
+	assert(
+		type(set.logo_colour) == "string" and #set.logo_colour <= 32,
+		'statusline logo_colour is "theme", "brand" or a colour'
 	)
 	if type(set.separators) == "string" then
 		assert(marks[set.separators], 'statusline separators is "powerline", "plain" or a table')

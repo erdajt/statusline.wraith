@@ -6,6 +6,8 @@ a status line for wraith in the manner of lualine: the last row of the screen sa
  INSERT  ⌂ main │ agents 1/2  thinking · 1 queued          AUTO │ think high  ✻ claude │ fable-5  2.7k/200k · 99% left
 ```
 
+that is the line with `separators = "plain"`. by default each section ends in an arrow of a patched font, as lualine's do.
+
 it ships with wraith and loads through Shroud. it is drawn from the status wraith gives every extension and redrawn when that status changes, so it costs nothing while nothing changes.
 
 ## what it shows
@@ -36,11 +38,17 @@ with `corner = false` the title is not on screen unless a section names `title`.
 
 ## colours
 
-the two outer sections are the theme's background colour on the colour of the mode. the two beside them are the colour of the mode on a shade mixed from the theme, a little lighter than its background. the middle is plain text. where the theme draws its own background the middle is a bar across the row in a fainter shade; where you keep the terminal's background (`appearance.background: inherit`) the middle keeps it too. `bar = true` or `bar = false` says so either way.
+every colour of the line is the theme's or is worked out from it, so the line changes with the theme and is never louder than it.
 
-each thinking level has a colour, whichever provider names it: `off` muted, `auto` the second colour, `minimal` and `low` blue, `medium` the accent, `high` yellow, `xhigh` orange, `max` red, `ultra` the colour of a variable; a level with no colour named takes the accent. `thinking` and `execution` change them by name, and `providers` gives one provider its own, by the name of its profile or by its kind: `providers = { codex = { high = "warn" } }`.
+the two outer sections are the theme's background colour on the colour of the mode. the two beside them are the colour of the mode on the theme's border colour. the middle is plain text, and the marks between the pieces of a section are fainter than the pieces. where the theme draws its own background the middle is a bar across the row, in a shade between the background and the border; where you keep the terminal's background (`appearance.background: inherit`) the middle keeps it too. `bar = true` or `bar = false` says so either way.
 
-`styles` gives a section its own colours over the ones worked out above, for any of `a`, `b`, `c`, `x`, `y`, `z`: `styles = { b = { foreground = "fg", background = "#202020" }, c = { bold = true } }`. a colour is a name of the theme or a `#rrggbb` value.
+a theme names an accent, a second colour and a warning colour, and the line needs a few more: a red for `dangerous`, a blue for a low thinking level. `red`, `orange`, `yellow`, `green`, `cyan`, `blue` and `purple` are those hues as light and as colourful as the theme's own three, measured the way the eye sees them. in a soft theme they are soft, in a vivid one vivid, in a light one dark enough to read, and in a theme of greys they are greys.
+
+each thinking level has a colour, whichever provider names it: `off` muted, `auto` the second colour, `minimal` and `low` blue, `medium` the accent, `high` yellow, `xhigh` the warning colour, `max` red, `ultra` green; a level with no colour named takes the accent. `thinking` and `execution` change them by name, and `providers` gives one provider its own, by the name of its profile or by its kind: `providers = { codex = { high = "warn" } }`.
+
+the context is on the warning colour when 15% or less is left, and on red at 5%.
+
+`styles` gives a section its own colours over the ones worked out above, for any of `a`, `b`, `c`, `x`, `y`, `z`: `styles = { b = { foreground = "fg", background = "#202020" }, c = { bold = true } }`. a colour is a name of the theme, one of the hues above or a `#rrggbb` value.
 
 the line is one row, and wraith has two places for one: `position = "footer"`, the last row, and `position = "header"`, the first.
 
@@ -52,6 +60,14 @@ the provider's mark is drawn as a picture, two cells wide with a margin around i
 logos = "auto", -- a picture where the terminal draws pictures, a glyph elsewhere
 logos = "glyph", -- never a picture
 logos = false, -- no mark
+```
+
+a picture is painted in its brand's hue at the strength of the theme, so the mark is as loud as the theme and no louder:
+
+```lua
+logo_colour = "theme", -- the brand's hue, as light and as colourful as the theme
+logo_colour = "brand", -- the brand's own colours
+logo_colour = "fg", -- one colour: a name of the theme, a hue or #rrggbb
 ```
 
 `glyphs` sets the glyph for `anthropic`, `openai`, `ollama` and `other`. `WRAITH_IMAGES=0` in the environment keeps pictures off in every extension. where the outlines are from is in [logos](logos/README.md).
@@ -66,6 +82,7 @@ require("shroud").setup({
 			position = "footer", -- the last row of the screen; "header" is the top row, in place of wraith's own
 			separators = "powerline", -- the arrows of a patched font; "plain" for bars any font has
 			logos = "auto",
+			logo_colour = "theme", -- the brand's hue at the strength of the theme; "brand" for its own colours
 			corner = { "title", "id" }, -- at the right of wraith's header, in place of what the line says
 			sections = {
 				a = { "mode" },
@@ -76,20 +93,20 @@ require("shroud").setup({
 				z = { "context" },
 			},
 			-- the colour of the two outer sections in each mode
-			modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "variable" },
+			modes = { INSERT = "accent", NORMAL = "second", VISUAL = "warn", TERMINAL = "green" },
 			glyphs = { anthropic = "✻", openai = "⬡", ollama = "◉", other = "◇" },
 			-- the colour of each thinking level and each execution mode
-			thinking = { off = "muted", auto = "second", low = "hint_refresh", medium = "accent", high = "hint_cancel", xhigh = "warn", max = "hint_quit", ultra = "variable" },
+			thinking = { off = "muted", auto = "second", low = "blue", medium = "accent", high = "yellow", xhigh = "warn", max = "red", ultra = "green" },
 			providers = {}, -- a provider's own colours for its levels: { codex = { high = "warn" } }
 			styles = {}, -- a section's own colours: { b = { foreground = "fg", background = "#202020" } }
-			execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "hint_quit" },
+			execution = { manual = "fg", blocks = "second", auto = "accent", dangerous = "red" },
 			bar = "auto", -- a bar across the row where the theme draws its background
 		},
 	},
 })
 ```
 
-a section you do not name keeps its default, and `{}` empties one. `separators` also takes a table of the four marks: `left` and `right` between sections, `inner_left` and `inner_right` between the components of one. colours are the names of the theme: `accent`, `second`, `warn`, `variable`, `muted`, `fg`, `bg`, `border`, `hint_quit`, `hint_refresh`, `hint_cancel`, or a hex colour.
+a section you do not name keeps its default, and `{}` empties one. `separators` also takes a table of the four marks: `left` and `right` between sections, `inner_left` and `inner_right` between the components of one. colours are the names of the theme, `accent`, `second`, `warn`, `muted`, `fg`, `bg`, `border`, the hues the line works out from it, `red`, `orange`, `yellow`, `green`, `cyan`, `blue`, `purple`, or a hex colour. `variable`, `hint_quit`, `hint_refresh` and `hint_cancel` are wraith's own fixed colours and do not change with the theme.
 
 a component can be your own function. it gets the status and returns the text, or nothing to stay out of the line, and a style when the section's is not the right one:
 
@@ -126,7 +143,7 @@ a wraith that offers `wraith.capabilities.status` and `regions`. pictures need `
 
 ## tests
 
-wraith's integration tests drive the pinned commit of this package through the host: the line in each mode, with agents and on a narrow screen, the logo as a picture, and sections and components of the user's own.
+wraith's integration tests drive the pinned commit of this package through the host: the line in each mode, with agents and on a narrow screen, its colours in two themes, the logo as a picture painted for the theme, and sections and components of the user's own.
 
 ## license
 

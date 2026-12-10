@@ -3,7 +3,9 @@
 local M = {}
 
 local logos = require("wraith.statusline.logos")
-local pictures = {}
+local tint = require("wraith.statusline.tint")
+local tones = require("wraith.statusline.tones")
+local pictures, shades = {}, {}
 
 -- short writes a count of tokens the way a person reads it: 950, 2.7k, 128k, 1.2m.
 local function short(count)
@@ -40,7 +42,23 @@ local function brand(status)
 	return nil, "other"
 end
 
+-- coloured is the one colour a logo is painted in, or nil to leave it as drawn: its own hue at the strength of
+-- the theme by default, so a brand's colour is no louder than the theme's own.
+local function coloured(name, status, options)
+	if options.logo_colour == "brand" then
+		return nil
+	end
+	if options.logo_colour ~= "theme" then
+		return tones.hex(options.logo_colour, status.palette)
+	end
+	if shades[name] == nil then
+		shades[name] = tint.shade(logos[name]) or false
+	end
+	return shades[name] and tones.tuned(shades[name], status.palette) or nil
+end
+
 -- logo is the provider's mark: a picture in two cells where the terminal shows pictures, a glyph elsewhere.
+-- a picture that could not be painted is drawn in its own colours.
 -- a terminal that shows no pictures answers nil, and the glyph is drawn from then on.
 local function logo(status, options)
 	if options.logos == false then
@@ -48,16 +66,18 @@ local function logo(status, options)
 	end
 	local name, glyph = brand(status)
 	if options.logos == "auto" and name and wraith.capabilities.images then
-		if pictures[name] == nil then
-			local made, picture = pcall(wraith.images.create, {
-				data = logos[name],
-				columns = 2,
-				rows = 1,
-			})
-			pictures[name] = made and picture or false
+		local colour = coloured(name, status, options)
+		local key = name .. (colour or "")
+		if pictures[key] == nil then
+			local data = colour and tint.paint(logos[name], colour) or logos[name]
+			local made, picture = pcall(wraith.images.create, { data = data, columns = 2, rows = 1 })
+			if not made and colour then
+				made, picture = pcall(wraith.images.create, { data = logos[name], columns = 2, rows = 1 })
+			end
+			pictures[key] = made and picture or false
 		end
-		if pictures[name] then
-			return pictures[name].text, pictures[name].foreground
+		if pictures[key] then
+			return pictures[key].text, pictures[key].foreground
 		end
 	end
 	return options.glyphs[glyph], nil
@@ -128,7 +148,7 @@ function M.thinking(status, _, options)
 	end
 	local own = options.providers[status.provider] or options.providers[status.provider_kind] or {}
 	return "think ",
-		nil,
+		{ foreground = "muted" },
 		nil,
 		{ level, { foreground = own[level] or options.thinking[level] or "accent", bold = true } }
 end
@@ -155,7 +175,8 @@ function M.tokens(status)
 	return short(status.tokens or 0)
 end
 
--- context says how much of the context is taken and how much is left, in the warning colour when little is.
+-- context says how much of the context is taken and how much is left: on the warning colour when little is,
+-- on red when next to none is.
 function M.context(status)
 	local used, limit = status.tokens or 0, status.context or 0
 	if limit <= 0 then
@@ -164,7 +185,7 @@ function M.context(status)
 	local left = math.max(0, math.floor((1 - used / limit) * 100 + 0.5))
 	local text = string.format("%s/%s · %d%% left", short(used), short(limit), left)
 	if left <= 15 then
-		return text, { foreground = "bg", background = "warn", bold = true }
+		return text, { foreground = "bg", background = left <= 5 and "red" or "warn", bold = true }
 	end
 	return text
 end

@@ -1,6 +1,6 @@
 # logos
 
-the outlines the pictures in `lua/wraith/statusline/logos.lua` were drawn from, each rendered in one colour at 46 by 46 and centred on 64 by 64, so the mark has a margin in its two cells.
+the outlines the pictures in `lua/wraith/statusline/logos.lua` were drawn from, each rendered in one colour at 46 by 46 and centred on 64 by 64, so the mark has a margin in its two cells. a picture keeps its shape as sixteen levels of transparency over a palette of one colour, which is what lets the line paint it for the theme.
 
 | file | mark | from |
 | --- | --- | --- |
